@@ -38,7 +38,7 @@ El objetivo es predecir si un alumno obtiene **70 o más en matemáticas** (clas
 
 ## Vídeo
 
-Explicación del proyecto en YouTube: [enlace del vídeo]
+Explicación del proyecto en YouTube: https://youtu.be/9YkIXkV46F8
 
 ## Tecnologías
 
