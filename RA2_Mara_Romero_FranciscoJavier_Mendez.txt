@@ -1,0 +1,103 @@
+Buenas, somos Mara Romero y Francisco Javier Méndez y os presentamos nuestro proyecto de análisis exploratorio
+de datos sobre el dataset StudentsPerformance. Nuestro objetivo ha sido recorrer todas las fases de un EDA:
+exploración, limpieza, transformación y selección de variables para preparar un modelo que prediga si un
+alumno saca notable o más en matemáticas.
+
+El primer punto es la extracción de datos. Descargamos de Kaggle el dataset StudentsPerformance en formato
+CSV. Preparamos el entorno importando pandas, matplotlib y seaborn, y fijamos una semilla para que los
+resultados sean reproducibles. Cargamos el CSV con read_csv. Con shape y head vemos que tiene 1000 alumnos y
+ocho columnas, tres notas matemáticas, lectura escritura y cinco variables que describen el contexto del
+alumno.
+
+En el segundo punto identificamos las variables y su tipo con dtypes, info y describe. Tenemos siete
+predictoras, cinco categóricas, género, grupo étnico, nivel educativo de los padres, que es ordinal porque
+tiene un orden, tipo de comida y se hizo el curso de preparación, que pandas lee como texto y dos numéricas
+enteras, las notas de lectura y escritura. La nota de matemáticas la usaremos para construir la variable
+objetivo.
+
+Como variable objetivo transformamos la nota de matemáticas en una variable binaria. Vale uno si el alumno
+saca 70 o más, es decir, notable o sobresaliente y cero si no. Por tanto, es un problema de clasificación
+binaria. Con value_counts y un gráfico de tarta vemos que un 59,1 % de los alumnos está en la clase 0 y 40,9 %
+en la clase 1. Hay un ligero desequilibrio, pero no es extremo. Aún así, en el último punto comprobamos con
+SMOTE si balancear mejora el modelo.
+
+En el tercer punto, datos missing comprobamos con isnull().sum() que el dataset original no tenía ningún valor
+nulo. Como el enunciado pide trabajar la imputación, introdujimos de forma aleatoria alrededor de un 4 % de
+nulos en una variable numérica, reading score, y en una categórica, lunch. Al ser porcentaje pequeño decidimos
+imputar en lugar de eliminar filas para no perder información. En reading score usamos la media porque su
+distribución es prácticamente simétrica y la media no distorsiona la tendencia central. En lunch, al ser texto
+no podemos calcular una media, así que usamos la moda, la categoría más frecuente. Tras la imputación volvemos
+a comprobar y quedan cero nulos.
+
+En el cuarto punto, convertimos las variables categóricas en numéricas porque los modelos de machine learning
+solo trabajan con números. Usamos one-hot encoding con get_dummies sobre las cinco categóricas. Cada categoría
+pasa a ser una columna con ceros y unos. Para evitar la trampa de las variables dummy, usamos drop_first=True,
+que elimina una categoría por variable. Por ejemplo, de gender solo queda gender_male. Si vale cero, ya
+sabemos que es female. Si dejáramos las dos columnas, una se podría deducir exactamente de la otra y eso
+provoca multicolinealidad perfecta en los modelos lineales. Además, representamos con countplots cuántos
+alumnos hay en cada categoría.
+
+En el quinto punto analizamos la distribución de las tres notas. Dibujamos un histograma con su curva de
+densidad separando por color las dos clases y calculamos la skewness y la curtosis. Las tres se parecen mucho
+a una campana de Gauss. La asimetría está entre −0,27 y −0,29, es decir, ligeramente negativa, porque hay una
+cola algo más larga hacia las notas bajas. La curtosis está cerca de cero, así que las colas son parecidas a
+las de una normal. La conclusión más interesante es que los alumnos de la clase uno también tienen desplazadas
+hacia la derecha sus notas de lectura y escritura. Quien saca buena nota de matemáticas suele sacarla también
+en las otras.
+
+En el sexto punto buscamos valores anómalos con diagramas de caja porque muestran directamente qué valores
+quedan fuera de los bigotes. Para confirmarlo, programamos una función de la regla de rango intercuartílico.
+Un valor es atípico si está por debajo de Q1 − 1,5 veces el IQR o por encima de Q3 + 1,5 veces el IQR. En las
+tres notas solo aparecen atípicos por debajo, en matemáticas por debajo de 27 puntos. La función nos devuelve
+15 alumnos con alguna nota atípica y todos están en la clase cero. Además, casi todos tienen comida reducida y
+no hicieron el curso de preparación. Decidimos mantenerlos porque son notas reales y posibles, no errores de
+medida y porque el Random Forest que usamos después es robusto frente a valores atípicos.
+
+En el séptimo punto analizamos la correlación de Pearson entre todas las variables y la representamos con un
+mapa de calor. En rojo las correlaciones positivas y en azul las negativas. Lo más llamativo es que la nota de
+lectura y la de escritura tienen una correlación de 0,94: prácticamente dicen lo mismo. Es un caso de
+multicolinealidad que en un modelo lineal hace inestables los pesos. Math score tiene una correlación de 0,78
+con la variable objetivo, pero es lógico porque la hemos construido a partir de ella, así que no la usaremos
+como predictora. Y variables como los grupos B y C o algunos niveles educativos intermedios tienen correlación
+casi nula, así que podremos prescindir de ellas sin perder capacidad predictiva.
+
+En el octavo punto, la ingeniería de variables, creamos dos variables nuevas a partir de las predictoras, sin
+usar nunca la nota de matemáticas para no provocar data leakage, es decir, que el modelo haga trampa con
+información del objetivo. La primera es humanities_avg, la media de lectura y escritura que resume el
+rendimiento verbal del alumno. La segunda es read_write_diff, la diferencia en valor absoluto entre las dos,
+para ver si el perfil es equilibrado o descompensado. Al volver a calcular el mapa de calor, vemos que
+humanities_avg tiene una correlación de 0,62 con la variable objetivo, así que toma mucha importancia,
+mientras que read_write_diff apenas aporta. Para resolver la multicolinealidad del punto anterior, eliminamos
+las notas originales de lectura y escritura y nos quedamos con la media.
+
+En el noveno punto transformamos las distribuciones. Las notas ya eran casi normales, pero la nueva variable
+read_write_diff tenía una asimetría positiva muy fuerte de 2,55 y una curtosis de 13,45. Le aplicamos la
+transformación de Yeo-Johnson con PowerTransformer, que funciona como un logaritmo pero admite ceros y la
+diferencia puede valer cero. Después de transformarla, la asimetría pasa a prácticamente cero y la curtosis a
+menos de 0,09. Es decir, se aproxima mucho a la campana de Gauss, lo que mejora un modelo paramétrico. Por
+último, estandarizamos las predictoras con StandardScaler para que todas tengan media cero y desviación típica
+uno, quitando antes math score y la variable objetivo.
+
+En el décimo punto obtenemos la importancia de las variables con el Random Forest. Dividimos los datos en un
+80 % para entrenamiento y un 20 % para validación usando stratify para que las dos partes mantengan la misma
+proporción de clase. Quitamos math score para evitar data leakage y entrenamos un Random Forest que no se ve
+afectado por la multicolinealidad ni por los outliers y nos da la importancia de cada variable con
+feature_importances_. El modelo acierta un 83 % en el conjunto de test. La variable más importante con
+diferencia es humanities_avg con un 0,54 seguida de la diferencia entre lectura y escritura, el género y el
+tipo de comida, es decir, las variables que creamos en la ingeniería de variables son las que más aportan.
+
+En el último punto aplicamos SMOTE, una técnica de oversampling que crea ejemplos sintéticos de la clase
+minoritaria interpolando entre vecinos cercanos. Lo aplicamos solo sobre el conjunto de entrenamiento para que
+el test siga teniendo datos reales. Pasamos de 473 y 327 alumnos a 473 en cada clase. Volvimos a entrenar el
+mismo Random Forest y comparamos. Con SMOTE, el recall de la clase 1 sube del 75,6 al 78 %. Es decir, detecta
+algún alumno de notable más, pero la exactitud baja del 83 al 81,5 %. Y el F1 también baja un poco. Como el
+desequilibrio de partida era moderado, 59 frente a 41, balancear no nos compensa y nos quedamos con el modelo
+sin balancear. Además, humanities_avg sigue siendo la variable más importante.
+
+Para terminar las conclusiones. Primero, hemos dejado el dataset preparado para modelar sin valores nulos, con
+las variables categóricas codificadas, evitando la trampa de las dummy y con las variables numéricas
+transformadas y escaladas. Segundo, la ingeniería de variables ha funcionado. Al combinar lectura y escritura
+en humanities_avg, eliminamos la multicolinealidad y además conseguimos la variable más importante del modelo.
+Y tercero, el Random Forest acierta un 83 % y confirma lo que vimos en el análisis. Quien tiene buenas notas
+en lectura y escritura suele sacar notable en matemáticas y el género o el tipo de comida influyen en mucha
+menor medida. Balancear con SMOTE no lo mejora, así que nos quedamos con el modelo original. Muchas gracias.

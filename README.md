@@ -15,6 +15,7 @@ El objetivo es predecir si un alumno obtiene **70 o más en matemáticas** (clas
 |---|---|
 | `RA2_Mara_Romero_FranciscoJavier_Mendez.ipynb` | Notebook de Colab ejecutado con todo el análisis |
 | `StudentsPerformance.csv` | Dataset utilizado |
+| `RA2_Mara_Romero_FranciscoJavier_Mendez.txt` | Transcripción del vídeo |
 
 ## Puntos desarrollados
 
